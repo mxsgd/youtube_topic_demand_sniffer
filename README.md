@@ -1,9 +1,9 @@
 # youtube_demand_sniffer
 
-Finds YouTube topics with big global demand that Polish YouTube under-serves.
+Finds video-essay topics with big global demand that Polish YouTube under-serves.
 
-- `ingest.py` — daily snapshot of trending videos (10 global regions + PL) → Delta table `youtube.trending`
-- `analysis.py` — per-topic global view share vs. Polish video share → ranked gap list
+- `ingest.py` — daily snapshot of long-form (20+ min) video essays from the last 2 years, found via YouTube search: English queries = global side, Polish queries = Polish side → Delta table `youtube.essays`
+- `analysis.py` — per-topic share of global essay views vs. share of Polish essays → ranked gap list
 
 ## Setup
 
@@ -14,10 +14,11 @@ Finds YouTube topics with big global demand that Polish YouTube under-serves.
    databricks secrets put-secret youtube api_key
    ```
 3. In Databricks: Workspace → Create → Git folder → this repo. Both `.py` files open as notebooks.
-4. Run `ingest.py` once, then schedule it as a daily Job. Quota use is ~44 units/day (of 10,000).
+4. Run `ingest.py` once, then schedule it as a daily Job. Quota use is ~2,500 units/day (of 10,000).
 5. After a week or two of snapshots, run `analysis.py`.
 
 ## Caveats
 
-- Trending ≠ all uploads: "supply" here is what *made it* to trending in PL, not everything published.
+- "Video essay" = whatever the `QUERIES` in `ingest.py` find, filtered to 20+ minutes. Tune the queries.
+- Search returns at most ~100 videos per query per day, most-viewed first — a sample, not all uploads.
 - Topics come from YouTube's `topicCategories` (Wikipedia-based, ~60 values) — coarse but language-neutral.

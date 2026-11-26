@@ -1,18 +1,15 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # Topic gaps: global demand vs Polish supply
-# MAGIC Topics that pull big views globally but barely show up among Polish-language trending videos.
+# MAGIC # Topic gaps in video essays: global demand vs Polish supply
+# MAGIC Topics that pull big views in global video essays but barely show up among Polish ones.
 
 # COMMAND ----------
 
 from pyspark.sql import functions as F
 
-# global = trending outside PL; pl = trending in PL *and* Polish-language (or unknown lang)
-side = (F.when(F.col("region") != "PL", "global")
-         .when(F.coalesce(F.col("lang"), F.lit("pl")).startswith("pl"), "pl"))
-
-videos = (spark.table("youtube.trending").withColumn("side", side).where("side IS NOT NULL")
-          # same video shows up across days/regions; views are cumulative -> keep the max once
+# side ("global"/"pl") is set at ingest; the pl side is already filtered to Polish-language videos
+videos = (spark.table("youtube.essays")
+          # same video shows up across days/queries; views are cumulative -> keep the max once
           .groupBy("side", "video_id").agg(F.max("views").alias("views"), F.first("topics").alias("topics"))
           .withColumn("topic", F.explode("topics")))
 
@@ -48,7 +45,7 @@ display(pdf.sort_values("gap", ascending=False).reset_index().head(30))
 # COMMAND ----------
 
 top = pdf.sort_values("gap", ascending=False).head(10).index.tolist()
-display(spark.table("youtube.trending").where("region != 'PL'")
+display(spark.table("youtube.essays").where("side = 'global'")
         .withColumn("topic", F.explode("topics")).where(F.col("topic").isin(top))
         .groupBy("topic", "title", "channel").agg(F.max("views").alias("views"))
         .orderBy("topic", F.desc("views")))
