@@ -3,6 +3,7 @@
 Finds video-essay topics with big global demand that Polish YouTube under-serves.
 
 - `ingest.py` — daily snapshot of long-form (20+ min) video essays from the last 2 years, found via YouTube search: English queries = global side, Polish queries = Polish side → Delta table `youtube.essays`
+- `keywords.py` — top 8 TF-IDF keywords per video from title, tags and description start → `youtube.essay_keywords` (no API calls)
 - `analysis.py` — per-topic share of global essay views vs. share of Polish essays → ranked gap list
 
 ## Setup
