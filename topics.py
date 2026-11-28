@@ -36,6 +36,11 @@ print(len(todo), "videos to label ->", f"{VOLUME}/to_label.jsonl")
 
 # COMMAND ----------
 
+import os
+
+if not os.path.exists(f"{VOLUME}/labels.jsonl"):  # "Run all" right after Export lands here
+    dbutils.notebook.exit("No labels.jsonl uploaded yet — label locally, upload, then run this cell.")
+
 (spark.read.schema("video_id string, main_topic string, topic_type string, is_video_essay boolean")
    .json(f"{VOLUME}/labels.jsonl")
    .dropDuplicates(["video_id"])  # MERGE refuses two source rows for one target row

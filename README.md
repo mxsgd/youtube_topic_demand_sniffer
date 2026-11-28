@@ -5,6 +5,7 @@ Finds video-essay topics with big global demand that Polish YouTube under-serves
 - `ingest.py` — daily snapshot of long-form (20+ min) video essays from the last 2 years, found via YouTube search: English queries = global side, Polish queries = Polish side → Delta table `youtube.essays`
 - `keywords.py` — top 8 TF-IDF keywords per video from title, tags and description start → `youtube.essay_keywords` (no API calls)
 - `topics.py` + `label_local.py` — main topic, topic type and "is it really an essay?" per video, answered by a local Ollama model on your PC → `youtube.video_labels`
+- `comments.py` + `label_local.py comments` — top 20 comments per video, judged locally (praises research / storytelling, wants more, complaint type) → `youtube.comment_labels`
 - `analysis.py` — per-topic share of global essay views vs. share of Polish essays → ranked gap list
 
 ## Setup
@@ -27,11 +28,19 @@ One-time: install Ollama (`winget install Ollama.Ollama`, non-admin shell), then
 2. On your PC, in this folder:
    ```
    databricks fs cp dbfs:/Volumes/workspace/youtube/files/to_label.jsonl . --overwrite
-   python label_local.py to_label.jsonl labels.jsonl
+   python label_local.py videos to_label.jsonl labels.jsonl
    databricks fs cp labels.jsonl dbfs:/Volumes/workspace/youtube/files/labels.jsonl --overwrite
    ```
    Stop with Ctrl+C any time; rerunning continues where it left off.
 3. Databricks: run the **Merge** cell of `topics.py`.
+
+Comments work the same way: **Fetch + Export** in `comments.py`, then
+```
+databricks fs cp dbfs:/Volumes/workspace/youtube/files/comments_to_label.jsonl . --overwrite
+python label_local.py comments comments_to_label.jsonl comment_labels.jsonl
+databricks fs cp comment_labels.jsonl dbfs:/Volumes/workspace/youtube/files/comment_labels.jsonl --overwrite
+```
+and **Merge** in `comments.py`.
 
 ## Caveats
 

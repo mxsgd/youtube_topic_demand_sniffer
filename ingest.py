@@ -61,21 +61,34 @@ def video_rows(ids, side):
                 [u.rsplit("/", 1)[-1] for u in v.get("topicDetails", {}).get("topicCategories", [])],
                 int(st.get("viewCount", 0)), int(st.get("likeCount", 0)),
                 int(st.get("commentCount", 0)), s["publishedAt"],
-                s.get("description", ""), s.get("tags", []),
+                s.get("description", ""), s.get("tags", []), s["channelId"],
             ))
     return rows
+
+
+def subscribers(channel_ids):
+    subs = {}
+    for i in range(0, len(channel_ids), 50):  # 1 quota unit per 50 channels
+        for c in get("channels", part="statistics", id=",".join(channel_ids[i:i + 50]))["items"]:
+            st = c["statistics"]
+            subs[c["id"]] = None if st.get("hiddenSubscriberCount") else int(st.get("subscriberCount", 0))
+    return subs
 
 # COMMAND ----------
 
 SCHEMA = """side string, video_id string, title string, channel string, lang string,
 topics array<string>, views long, likes long, comments long, published_at string,
-description string, tags array<string>"""
+description string, tags array<string>, channel_id string, channel_subs long"""
 
 spark.sql("CREATE SCHEMA IF NOT EXISTS youtube")
 rows = []
 for side, queries in QUERIES.items():
     ids = list(dict.fromkeys(i for q in queries for i in search(q, side)))
     rows += video_rows(ids, side)
+
+# subscriber count is rounded by YouTube (3 significant digits) — fine for views/subs ratios
+subs = subscribers(list({r[-1] for r in rows}))
+rows = [r + (subs.get(r[-1]),) for r in rows]
 
 df = spark.createDataFrame(rows, SCHEMA).withColumn("snapshot_date", F.current_date())
 today = df.select("snapshot_date").first()[0]
