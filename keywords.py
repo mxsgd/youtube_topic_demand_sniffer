@@ -49,16 +49,16 @@ def top_keywords(bags, top_k=TOP_K, min_df=MIN_DF, max_df=MAX_DF):
 
 # check: "the" is everywhere -> dropped; "bigfoot" is in 1 video -> dropped; shared rare words win
 _b = [Counter(the=5, cryptid=3), Counter(the=1, cryptid=1, bigfoot=2), Counter(the=1, egypt=3),
-      Counter(the=1, egypt=1, pyramid=1), Counter(the=2)]
+    Counter(the=1, egypt=1, pyramid=1), Counter(the=2)]
 assert top_keywords(_b, max_df=0.5) == [["cryptid"], ["cryptid"], ["egypt"], ["egypt"], []]
 
 # COMMAND ----------
 
 df = (spark.table("youtube.essays").groupBy("side", "video_id")
-      .agg(F.first("title").alias("title"), F.max("views").alias("views"),
-           F.first("description", ignorenulls=True).alias("description"),
-           F.first("tags", ignorenulls=True).alias("tags"))
-      .toPandas())
+    .agg(F.first("title").alias("title"), F.max("views").alias("views"),
+        F.first("description", ignorenulls=True).alias("description"),
+        F.first("tags", ignorenulls=True).alias("tags"))
+    .toPandas())
 df["tags"] = df.tags.map(lambda t: " ".join(t) if t is not None else "")
 df["description"] = df.description.fillna("").str[:DESC_CHARS]
 df["bag"] = [Counter() for _ in range(len(df))]
@@ -75,8 +75,8 @@ df["keywords"] = pd.Series(keywords)
 
 spark.sql("CREATE SCHEMA IF NOT EXISTS youtube")
 (spark.createDataFrame(df[["side", "video_id", "title", "views", "keywords"]],
-                       "side string, video_id string, title string, views long, keywords array<string>")
-   .write.mode("overwrite").option("overwriteSchema", "true").saveAsTable("youtube.essay_keywords"))
+    "side string, video_id string, title string, views long, keywords array<string>")
+    .write.mode("overwrite").option("overwriteSchema", "true").saveAsTable("youtube.essay_keywords"))
 
 # COMMAND ----------
 

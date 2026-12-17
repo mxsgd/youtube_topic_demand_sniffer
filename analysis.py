@@ -127,3 +127,52 @@ medians, spearman, missing = tier_check(channel_quality.toPandas(), labels)
 print("not in the data (channel name must match YouTube's exactly):", missing or "none")
 display(medians.reset_index())
 display(spearman.reset_index().rename(columns={"index": "signal"}))
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## Channel categories: global demand vs Polish supply
+# MAGIC Needs `channels.py` (Stats + labelled categories). Per category:
+# MAGIC - `global_share` = its share of all views of global channels → **demand**
+# MAGIC - `pl_share` = its share of Polish channels → **supply**
+# MAGIC - `gap` = same score as for topics above
+# MAGIC - `pl_views_per_sub` > 1 with few `pl_channels` = Polish viewers already want it, few make it ⭐
+# MAGIC
+# MAGIC Check `pl_channels` before trusting a row: 2 channels is an anecdote, not a market.
+
+# COMMAND ----------
+
+MIN_VIDEOS = 3   # channels with fewer videos in the data say too little about themselves
+MIN_ESSAY = 0.5  # share of a channel's videos labelled as essays
+
+cat = spark.sql("""
+  SELECT s.side, l.category, count(*) AS channels, sum(s.total_views) AS views,
+         median(s.median_views) AS median_views, median(s.views_per_sub) AS views_per_sub
+  FROM youtube.channel_stats s JOIN youtube.channel_labels l USING (channel_id)
+  WHERE s.videos >= :min_videos AND s.essay_share >= :min_essay AND l.category != 'other'
+  GROUP BY s.side, l.category
+""", args={"min_videos": MIN_VIDEOS, "min_essay": MIN_ESSAY}).toPandas()
+
+cats = cat.pivot(index="category", columns="side", values=["channels", "views", "median_views", "views_per_sub"])
+cats.columns = [f"{s}_{m}" for m, s in cats.columns]
+# a category nobody covers on one side has no row there: that's 0 channels/views, but an unknown median
+counts = ["global_channels", "pl_channels", "global_views", "pl_views"]
+cats[counts] = cats[counts].fillna(0)
+cats["global_share"] = cats.global_views / cats.global_views.sum()
+cats["pl_share"] = cats.pl_channels / cats.pl_channels.sum()
+cats["gap"] = [gap_score(g, p, n) for g, p, n in zip(cats.global_share, cats.pl_share, cats.global_channels)]
+display(cats.sort_values("gap", ascending=False).reset_index()[
+    ["category", "gap", "global_share", "pl_share", "global_channels", "pl_channels",
+     "global_views_per_sub", "pl_views_per_sub", "global_median_views", "pl_median_views"]])
+
+# COMMAND ----------
+
+# MAGIC %md Who's in the top-gap categories — `niche` shows what each channel actually does.
+
+# COMMAND ----------
+
+top = cats.sort_values("gap", ascending=False).head(8).index.tolist()
+display(spark.table("youtube.channel_stats").join(spark.table("youtube.channel_labels"), "channel_id")
+        .where(F.col("category").isin(top) & (F.col("videos") >= MIN_VIDEOS))
+        .select("category", "side", "channel", "niche", "subs", "videos", "median_views", "views_per_sub")
+        .orderBy("category", "side", F.desc("views_per_sub")))

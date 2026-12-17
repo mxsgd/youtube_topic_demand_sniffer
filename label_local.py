@@ -1,7 +1,8 @@
-"""Label videos or comments with a local Ollama model. Runs on your PC, not in Databricks.
+"""Label videos, comments or channels with a local Ollama model. Runs on your PC, not in Databricks.
 
     python label_local.py videos   to_label.jsonl          labels.jsonl
     python label_local.py comments comments_to_label.jsonl comment_labels.jsonl
+    python label_local.py channels channels_to_label.jsonl channel_labels.jsonl
 
 Resumable: items already in the output file are skipped, so stop (Ctrl+C) and rerun any time.
 Stdlib only — no pip installs needed.
@@ -41,6 +42,24 @@ Only count what the comment explicitly says; a reaction to the subject is not a 
   clickbait = title/thumbnail promised more; ai_voice = AI narration or AI-generated content;
   inaccurate = factual errors; low_effort = stolen, reuploaded, padded or lazy; other = any other complaint."""
 
+# Your categories — edit freely. Fewer, clearly different ones label more consistently than many fuzzy ones.
+CATEGORIES = [
+    "internet mysteries & icebergs", "true crime", "paranormal, cryptids & conspiracies",
+    "horror fiction & creepypasta lore", "history", "archaeology & ancient civilizations",
+    "science & nature", "space", "technology & AI", "film & TV analysis", "anime & comics",
+    "video game lore & analysis", "music analysis", "internet culture & creator drama",
+    "sociology & subcultures", "politics & current affairs", "religion & mythology",
+    "geography & places", "philosophy & psychology", "business & money",
+    "other",
+]
+
+CHANNEL_PROMPT = """You sort YouTube channels (English or Polish) by what their videos are about.
+You get the channel name and its most viewed video titles, each with its main topic in [brackets] when known.
+- category: the category that fits most of the titles; if the channel mixes, the one of its top titles.
+  "other" only when none fits (vlogs, gaming streams, kids, music videos, news clips, sports).
+- niche: what the channel specifically covers, in English, 2-4 words, narrower than the category
+  ("analog horror lore", "Polish crime cases", "Cold War history", "pop star downfalls")."""
+
 TASKS = {  # task -> (id field, prompt, the predetermined questions, text sent to the model)
     "videos": ("video_id", VIDEO_PROMPT, {
         "main_topic": {"type": "string"},
@@ -55,6 +74,10 @@ TASKS = {  # task -> (id field, prompt, the predetermined questions, text sent t
         "complaint": {"type": "string",
                       "enum": ["none", "clickbait", "ai_voice", "inaccurate", "low_effort", "other"]},
     }, lambda c: f"Comment: {c['text']}"),
+    "channels": ("channel_id", CHANNEL_PROMPT, {
+        "category": {"type": "string", "enum": CATEGORIES},
+        "niche": {"type": "string"},
+    }, lambda c: f"Channel: {c['channel']}\nTop videos:\n" + "\n".join(f"- {t}" for t in c["titles"])),
 }
 
 
